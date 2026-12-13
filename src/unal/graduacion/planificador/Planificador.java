@@ -6,7 +6,8 @@ import unal.graduacion.modelo.RegistroAsignaturas;
 
 /**
  * Arma los semestres (RF4, RF5) con el algoritmo de Hu: cada semestre cursa
- * las k asignaturas disponibles de mayor altura.
+ * las k asignaturas disponibles de mayor altura, que saca de un montículo de
+ * máximos.
  *
  * <p>Una asignatura está disponible cuando todos sus prerrequisitos se
  * aprobaron en semestres anteriores y, si tiene requisito de créditos
@@ -16,7 +17,8 @@ import unal.graduacion.modelo.RegistroAsignaturas;
  * extracciones, así un prerrequisito nunca comparte semestre con su
  * dependiente.</p>
  *
- * <p>Costo con {@link DisponiblesAVL}: cada asignatura entra y sale una vez,
+ * <p>Costo con {@link DisponiblesMonticulo} (o con {@link DisponiblesAVL}, la
+ * estructura de la entrega 2): cada asignatura entra y sale una vez,
  * O(n log n), y cada prerrequisito se descuenta una vez, O(e). Total
  * O(n log n + e). Las que esperan créditos se revisan al iniciar cada
  * semestre: O(T·w), con w las asignaturas en espera (2 en la malla real).</p>
@@ -31,7 +33,7 @@ public final class Planificador {
     }
 
     /**
-     * Planifica con el AVL de prioridad (la estructura de la entrega 2).
+     * Planifica con el montículo de máximos (la estructura de la entrega final).
      *
      * @param registro plan validado (sin ciclos)
      * @param k        máximo de asignaturas por semestre
@@ -39,7 +41,7 @@ public final class Planificador {
      * @return el plan por semestres
      */
     public static Plan planificar(RegistroAsignaturas registro, int k, int[] altura) {
-        return planificar(registro, k, new DisponiblesAVL(altura));
+        return planificar(registro, k, new DisponiblesMonticulo(altura));
     }
 
     /**

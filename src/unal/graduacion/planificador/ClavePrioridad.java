@@ -1,12 +1,12 @@
 package unal.graduacion.planificador;
 
 /**
- * Clave del AVL de asignaturas disponibles.
+ * Clave de prioridad de las asignaturas disponibles (en el montículo o en el AVL).
  *
  * <p>Ordena por altura y desempata por ID, de modo que el máximo del árbol es
  * la asignatura de mayor altura y, entre las de igual altura, la de ID menor.
- * Es el orden que muestra el ejemplo del README (101 antes que 106). El ID
- * hace que dos claves nunca sean iguales.</p>
+ * El ID hace que dos claves nunca sean iguales, así que el montículo y el AVL
+ * sacan siempre la misma asignatura y arman el mismo plan.</p>
  */
 public final class ClavePrioridad implements Comparable<ClavePrioridad> {
 

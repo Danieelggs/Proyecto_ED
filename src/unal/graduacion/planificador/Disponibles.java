@@ -7,8 +7,9 @@ import unal.graduacion.modelo.Asignatura;
  * semestre, las de mayor prioridad (mayor altura y, al empatar, menor ID).
  *
  * <p>Separar esta interfaz permite comparar implementaciones con el mismo
- * planificador: {@link DisponiblesAVL} (entrega 2), {@link DisponiblesLista}
- * (línea base para la comparativa) y, en la entrega 3, un heap de máximos.</p>
+ * planificador: {@link DisponiblesMonticulo} (entrega final),
+ * {@link DisponiblesAVL} (entrega 2) y {@link DisponiblesLista} (línea base
+ * para la comparativa).</p>
  */
 public interface Disponibles {
 

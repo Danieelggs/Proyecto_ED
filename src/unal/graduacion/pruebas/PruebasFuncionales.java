@@ -21,6 +21,7 @@ import unal.graduacion.planificador.CalculadoraAlturas;
 import unal.graduacion.planificador.CotaInferior;
 import unal.graduacion.planificador.DisponiblesAVL;
 import unal.graduacion.planificador.DisponiblesLista;
+import unal.graduacion.planificador.DisponiblesMonticulo;
 import unal.graduacion.planificador.Plan;
 import unal.graduacion.planificador.Planificador;
 import unal.graduacion.planificador.Semestre;
@@ -66,6 +67,7 @@ public final class PruebasFuncionales {
         p.grupo("Tabla hash", p::hash);
         p.grupo("Registro con tabla hash", p::registroHash);
         p.grupo("Montículo de máximos", p::monticulo);
+        p.grupo("Planificador con montículo", p::planificadorMonticulo);
         out.println();
         out.println("Resultado: " + p.aprobadas + " verificaciones correctas, " + p.fallidas + " fallidas.");
         return p.fallidas;
@@ -425,6 +427,29 @@ public final class PruebasFuncionales {
             anterior = nodo.dato().id();
         }
         verificar(ordenadas, "el AVL lista las 49 asignaturas ordenadas por código");
+    }
+
+    private void planificadorMonticulo() {
+        CargadorPlan.Resultado carga = cargar("datos/plan_2A74.txt");
+        if (carga == null) {
+            return;
+        }
+        RegistroAsignaturas r = carga.registro();
+        Analisis a = Analisis.ejecutar(r, carga.k());
+        int[] altura = a.altura();
+        Plan conMonticulo = Planificador.planificar(r, carga.k(), new DisponiblesMonticulo(altura));
+        Plan conAvl = Planificador.planificar(r, carga.k(), new DisponiblesAVL(altura));
+        boolean iguales = conMonticulo.cantidadSemestres() == conAvl.cantidadSemestres();
+        for (int i = 0; i < r.cantidad() && iguales; i++) {
+            iguales = conMonticulo.semestreDe(i) == conAvl.semestreDe(i);
+        }
+        verificar(iguales, "el montículo arma el mismo plan que el AVL de la entrega 2");
+        verificar("Montículo".equals(a.plan().estructura()), "el planificador usa el montículo por defecto");
+        GeneradorPlanes.PlanCrudo crudo = GeneradorPlanes.generar(3000, 4, 3, 50, 77);
+        RegistroAsignaturas aleatorio = GeneradorPlanes.registrar(crudo);
+        int[] h = CalculadoraAlturas.calcular(aleatorio, ValidadorCiclos.validar(aleatorio).ordenTopologico());
+        Plan p1 = Planificador.planificar(aleatorio, 4, new DisponiblesMonticulo(h));
+        verificarPlan(aleatorio, p1, "plan aleatorio de 3000 con montículo");
     }
 
     // ------------------------------------------------------------------ utilidades
