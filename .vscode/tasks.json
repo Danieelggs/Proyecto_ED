@@ -82,7 +82,46 @@
       "problemMatcher": []
     },
     {
-      "label": "Graduación UNAL: menú interactivo",
+      "label": "Graduación UNAL: interfaz",
+      "type": "process",
+      "windows": {
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder}\\herramientas\\mediciones_reporte.ps1",
+          "-Modo",
+          "interfaz"
+        ]
+      },
+      "linux": {
+        "command": "bash",
+        "args": [
+          "-c",
+          "javac -encoding UTF-8 -d out $(find src -name '*.java') && java -cp out unal.graduacion.Main --interfaz"
+        ]
+      },
+      "osx": {
+        "command": "bash",
+        "args": [
+          "-c",
+          "javac -encoding UTF-8 -d out $(find src -name '*.java') && java -cp out unal.graduacion.Main --interfaz"
+        ]
+      },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Graduación UNAL: menú de consola",
       "type": "process",
       "windows": {
         "command": "powershell.exe",
@@ -100,14 +139,14 @@
         "command": "bash",
         "args": [
           "-c",
-          "javac -encoding UTF-8 -d out $(find src -name '*.java') && java -cp out unal.graduacion.Main"
+          "javac -encoding UTF-8 -d out $(find src -name '*.java') && java -cp out unal.graduacion.Main --consola"
         ]
       },
       "osx": {
         "command": "bash",
         "args": [
           "-c",
-          "javac -encoding UTF-8 -d out $(find src -name '*.java') && java -cp out unal.graduacion.Main"
+          "javac -encoding UTF-8 -d out $(find src -name '*.java') && java -cp out unal.graduacion.Main --consola"
         ]
       },
       "options": {
