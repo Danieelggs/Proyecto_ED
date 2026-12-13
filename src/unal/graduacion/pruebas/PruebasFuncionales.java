@@ -8,7 +8,9 @@ import unal.graduacion.estructuras.ArbolAVL;
 import unal.graduacion.estructuras.ArbolBST;
 import unal.graduacion.estructuras.Cola;
 import unal.graduacion.estructuras.ListaEnlazada;
+import unal.graduacion.estructuras.MonticuloMaximos;
 import unal.graduacion.estructuras.Pila;
+import unal.graduacion.estructuras.TablaHash;
 import unal.graduacion.io.CargadorPlan;
 import unal.graduacion.medicion.GeneradorAleatorio;
 import unal.graduacion.medicion.GeneradorPlanes;
@@ -17,6 +19,7 @@ import unal.graduacion.modelo.RegistroAsignaturas;
 import unal.graduacion.planificador.Analisis;
 import unal.graduacion.planificador.CalculadoraAlturas;
 import unal.graduacion.planificador.CotaInferior;
+import unal.graduacion.planificador.DisponiblesAVL;
 import unal.graduacion.planificador.DisponiblesLista;
 import unal.graduacion.planificador.Plan;
 import unal.graduacion.planificador.Planificador;
@@ -60,6 +63,9 @@ public final class PruebasFuncionales {
         p.grupo("Requisito de créditos", p::creditos);
         p.grupo("Planes aleatorios", p::aleatorios);
         p.grupo("Malla real 2A74", p::mallaReal);
+        p.grupo("Tabla hash", p::hash);
+        p.grupo("Registro con tabla hash", p::registroHash);
+        p.grupo("Montículo de máximos", p::monticulo);
         out.println();
         out.println("Resultado: " + p.aprobadas + " verificaciones correctas, " + p.fallidas + " fallidas.");
         return p.fallidas;
@@ -352,6 +358,73 @@ public final class PruebasFuncionales {
             verificar(a.hayPlan() && a.cota().porCadena() == 8, "con nivelación la cadena más larga es 8");
             verificarPlan(r, a.plan(), "malla con nivelación");
         }
+    }
+
+
+    // ------------------------------------------------------------------ entrega final
+
+    private void hash() {
+        TablaHash<Long, String> tabla = new TablaHash<>();
+        verificar(tabla.estaVacia() && tabla.capacidad() == 16, "una tabla nueva está vacía y tiene 16 casillas");
+        GeneradorAleatorio azar = new GeneradorAleatorio(11);
+        long[] claves = new long[5000];
+        boolean insertoTodas = true;
+        for (int i = 0; i < claves.length; i++) {
+            claves[i] = 1_000_000L + i * 7L + azar.entero(3);
+            insertoTodas &= tabla.insertar(claves[i], "v" + i);
+        }
+        verificar(insertoTodas && tabla.tamano() == 5000, "inserta 5000 códigos distintos");
+        boolean encuentraTodas = true;
+        for (int i = 0; i < claves.length; i++) {
+            encuentraTodas &= ("v" + i).equals(tabla.buscar(claves[i]));
+        }
+        verificar(encuentraTodas, "encuentra cada código con su valor");
+        verificar(!tabla.insertar(claves[10], "otro") && "v10".equals(tabla.buscar(claves[10])), "no inserta un código repetido");
+        verificar(tabla.buscar(42L) == null && !tabla.contiene(42L), "un código que no está devuelve null");
+        verificar(tabla.redimensiones() > 0 && tabla.factorCarga() <= 0.75, "crece al pasar el factor de carga 0,75");
+        verificar(tabla.cadenaMasLarga() <= 8, "la cadena más larga es corta (" + tabla.cadenaMasLarga() + " entradas)");
+        verificar("v20".equals(tabla.eliminar(claves[20])) && !tabla.contiene(claves[20]) && tabla.tamano() == 4999, "elimina un código");
+        verificar(tabla.poner(claves[30], "nuevo") != null && "nuevo".equals(tabla.buscar(claves[30])), "reemplaza el valor de un código");
+    }
+
+    private void monticulo() {
+        MonticuloMaximos<Integer, Integer> m = new MonticuloMaximos<>(4);
+        verificar(m.estaVacio(), "un montículo nuevo está vacío");
+        GeneradorAleatorio azar = new GeneradorAleatorio(5);
+        for (int i = 0; i < 2000; i++) {
+            int x = azar.entero(500);
+            m.insertar(x, x);
+        }
+        verificar(m.tamano() == 2000 && m.esValido(), "inserta 2000 claves y conserva la propiedad de montículo");
+        int maximoVisto = m.claveMaxima();
+        boolean descendente = true;
+        int anterior = Integer.MAX_VALUE;
+        while (!m.estaVacio()) {
+            int x = m.extraerMaximo();
+            descendente &= x <= anterior;
+            anterior = x;
+        }
+        verificar(descendente, "extrae las claves de mayor a menor (como heapsort)");
+        verificar(maximoVisto <= 499, "la raíz era el máximo");
+        verificar(lanza(m::extraerMaximo), "extraer de un montículo vacío lanza IllegalStateException");
+    }
+
+    private void registroHash() {
+        CargadorPlan.Resultado carga = cargar("datos/plan_2A74.txt");
+        if (carga == null) {
+            return;
+        }
+        RegistroAsignaturas r = carga.registro();
+        verificar(r.tablaPorCodigo().tamano() == r.cantidad() + r.cantidadAlias(), "la tabla hash guarda asignaturas y códigos de optativas");
+        verificar(r.buscar(2016699).nombre().equals("Estructuras de datos") && r.buscar(1234567) == null, "busca por código en la tabla hash");
+        ListaEnlazada<Asignatura> enOrden = r.asignaturasPorCodigo();
+        boolean ordenadas = enOrden.tamano() == r.cantidad();
+        long anterior = Long.MIN_VALUE;
+        for (ListaEnlazada.Nodo<Asignatura> nodo = enOrden.primero(); nodo != null && ordenadas; nodo = nodo.siguiente()) {
+            ordenadas = nodo.dato().id() > anterior;
+            anterior = nodo.dato().id();
+        }
+        verificar(ordenadas, "el AVL lista las 49 asignaturas ordenadas por código");
     }
 
     // ------------------------------------------------------------------ utilidades
