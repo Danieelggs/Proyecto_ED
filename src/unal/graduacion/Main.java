@@ -1,12 +1,15 @@
 package unal.graduacion;
 
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
 
 import unal.graduacion.io.CargadorPlan;
 import unal.graduacion.io.ExportadorHTML;
+import unal.graduacion.interfaz.VentanaPrincipal;
 import unal.graduacion.io.ImpresorPlan;
+import unal.graduacion.medicion.ComparacionEstructuras;
 import unal.graduacion.medicion.ExperimentoCalidad;
 import unal.graduacion.medicion.GeneradorPlanes;
 import unal.graduacion.medicion.Medidor;
@@ -18,12 +21,15 @@ import unal.graduacion.pruebas.PruebasFuncionales;
  * Punto de entrada.
  *
  * <pre>
- * java -cp out unal.graduacion.Main                          menú interactivo
+ * java -cp out unal.graduacion.Main                          interfaz gráfica (ventana)
+ * java -cp out unal.graduacion.Main --interfaz [plan.txt]    interfaz gráfica con otro plan
+ * java -cp out unal.graduacion.Main --consola                menú de consola
  * java -cp out unal.graduacion.Main plan.txt [k]             calcula el plan (k del archivo o el indicado)
  * java -cp out unal.graduacion.Main plan.txt [k] --html p.html   además exporta la vista HTML
  * java -cp out unal.graduacion.Main plan.txt --id 2016699    ficha de una asignatura (RF2)
  * java -cp out unal.graduacion.Main --medir [--rapido]       mediciones de tiempo a CSV (RF7)
  * java -cp out unal.graduacion.Main --calidad                certificación de la cota en planes aleatorios
+ * java -cp out unal.graduacion.Main --comparar               hash vs AVL, montículo vs AVL, conjuntos vs BFS
  * java -cp out unal.graduacion.Main --generar n k archivo [semilla]
  * java -cp out unal.graduacion.Main --pruebas                pruebas funcionales
  * </pre>
@@ -53,10 +59,23 @@ public final class Main {
 
     static int ejecutar(String[] args) throws IOException {
         if (args.length == 0) {
-            new MenuConsola(System.in, OUT).iniciar();
+            if (GraphicsEnvironment.isHeadless()) {
+                OUT.println("No hay pantalla disponible: se abre el menú de consola.");
+                new MenuConsola(System.in, OUT).iniciar();
+            } else {
+                VentanaPrincipal.abrir(null);
+            }
             return 0;
         }
         switch (args[0]) {
+            case "--interfaz":
+                VentanaPrincipal.abrir(args.length > 1 ? args[1] : null);
+                return 0;
+            case "--consola":
+                new MenuConsola(System.in, OUT).iniciar();
+                return 0;
+            case "--comparar":
+                return comparar(args);
             case "-h":
             case "--ayuda":
                 ayuda();
@@ -169,6 +188,30 @@ public final class Main {
         return 0;
     }
 
+    private static int comparar(String[] args) throws IOException {
+        int[] tamanos = {1_000, 10_000, 100_000, 1_000_000};
+        String lista = opcion(args, "--tamanos", null);
+        if (lista != null) {
+            String[] partes = lista.split(",");
+            tamanos = new int[partes.length];
+            for (int i = 0; i < partes.length; i++) {
+                Integer n = leerEntero(partes[i].trim());
+                if (n == null || n < 1) {
+                    OUT.println("Tamaño no válido en --tamanos: " + partes[i]);
+                    return 1;
+                }
+                tamanos[i] = n;
+            }
+        }
+        Integer repeticiones = leerEntero(opcion(args, "--repeticiones", "5"));
+        if (repeticiones == null || repeticiones < 1) {
+            OUT.println("--repeticiones debe ser un entero positivo.");
+            return 1;
+        }
+        ComparacionEstructuras.ejecutar(tamanos, repeticiones, opcion(args, "--csv", "resultados/comparacion_final.csv"), OUT);
+        return 0;
+    }
+
     private static int generar(String[] args) throws IOException {
         if (args.length < 4) {
             OUT.println("Uso: --generar n k archivo [semilla]");
@@ -192,12 +235,15 @@ public final class Main {
     private static void ayuda() {
         OUT.println("Graduación UNAL · planificador del mínimo número de semestres");
         OUT.println();
-        OUT.println("  java -cp out unal.graduacion.Main                              menú interactivo");
+        OUT.println("  java -cp out unal.graduacion.Main                              interfaz gráfica");
+        OUT.println("  java -cp out unal.graduacion.Main --interfaz [plan.txt]        interfaz gráfica con otro plan");
+        OUT.println("  java -cp out unal.graduacion.Main --consola                    menú de consola");
         OUT.println("  java -cp out unal.graduacion.Main <plan.txt> [k]               calcula el plan; k del archivo si no se da");
         OUT.println("  java -cp out unal.graduacion.Main <plan.txt> [k] --html <p.html>   y exporta la vista HTML");
         OUT.println("  java -cp out unal.graduacion.Main <plan.txt> --id <código>     ficha de una asignatura");
         OUT.println("  java -cp out unal.graduacion.Main --medir [--rapido] [--repeticiones R] [--k K] [--tamanos 1000,5000] [--csv ruta]");
         OUT.println("  java -cp out unal.graduacion.Main --calidad [--csv ruta]");
+        OUT.println("  java -cp out unal.graduacion.Main --comparar [--tamanos 1000,10000] [--repeticiones R] [--csv ruta]");
         OUT.println("  java -cp out unal.graduacion.Main --generar <n> <k> <archivo> [semilla]");
         OUT.println("  java -cp out unal.graduacion.Main --pruebas");
     }
