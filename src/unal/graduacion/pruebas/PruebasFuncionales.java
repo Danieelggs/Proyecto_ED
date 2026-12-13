@@ -23,6 +23,7 @@ import unal.graduacion.planificador.CotaInferior;
 import unal.graduacion.planificador.DisponiblesAVL;
 import unal.graduacion.planificador.DisponiblesLista;
 import unal.graduacion.planificador.DisponiblesMonticulo;
+import unal.graduacion.planificador.GrafoMalla;
 import unal.graduacion.planificador.Plan;
 import unal.graduacion.planificador.Planificador;
 import unal.graduacion.planificador.Semestre;
@@ -70,6 +71,7 @@ public final class PruebasFuncionales {
         p.grupo("Montículo de máximos", p::monticulo);
         p.grupo("Planificador con montículo", p::planificadorMonticulo);
         p.grupo("Grafo dirigido", p::grafo);
+        p.grupo("Grafo de la malla", p::grafoMalla);
         out.println();
         out.println("Resultado: " + p.aprobadas + " verificaciones correctas, " + p.fallidas + " fallidas.");
         return p.fallidas;
@@ -485,6 +487,30 @@ public final class PruebasFuncionales {
         int[] h = CalculadoraAlturas.calcular(aleatorio, ValidadorCiclos.validar(aleatorio).ordenTopologico());
         Plan p1 = Planificador.planificar(aleatorio, 4, new DisponiblesMonticulo(h));
         verificarPlan(aleatorio, p1, "plan aleatorio de 3000 con montículo");
+    }
+
+    private void grafoMalla() {
+        CargadorPlan.Resultado carga = cargar("datos/plan_2A74.txt");
+        if (carga != null) {
+            RegistroAsignaturas r = carga.registro();
+            GrafoMalla grafo = GrafoMalla.construir(r);
+            verificar(grafo.grafo().cantidadVertices() == 49 && grafo.grafo().cantidadAristas() == r.cantidadPrerrequisitos(),
+                    "el grafo tiene un vértice por asignatura y una arista por prerrequisito");
+            ListaEnlazada<Asignatura> antesDeEstructuras = grafo.prerrequisitosTotales(r.buscar(2016699));
+            verificar(antesDeEstructuras.contiene(r.buscar(2016375)) && antesDeEstructuras.contiene(r.buscar(2015734)),
+                    "antes de Estructuras de datos van POO y Programación de computadores");
+            verificar(grafo.desbloqueaTotales(r.buscar(1000004)).contiene(r.buscar(2025963)),
+                    "Cálculo diferencial desbloquea Discretas I (a través de Álgebra lineal)");
+            int[] altura = Analisis.ejecutar(r, carga.k()).altura();
+            verificar(grafo.cadenaMasLarga(r.buscar(1000004), altura).tamano() == 7, "la cadena más larga desde Cálculo diferencial tiene 7");
+            verificar(grafo.cicloDFS().estaVacia(), "la DFS no encuentra ciclos en la malla");
+        }
+        CargadorPlan.Resultado ciclo = cargar("datos/ciclo.txt");
+        if (ciclo != null) {
+            ListaEnlazada<Asignatura> porDfs = GrafoMalla.construir(ciclo.registro()).cicloDFS();
+            verificar(porDfs.tamano() == ValidadorCiclos.validar(ciclo.registro()).ciclo().tamano(),
+                    "Kahn y la DFS encuentran un ciclo del mismo largo en ciclo.txt");
+        }
     }
 
     // ------------------------------------------------------------------ utilidades
