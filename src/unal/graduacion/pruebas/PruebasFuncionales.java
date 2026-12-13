@@ -7,6 +7,8 @@ import java.io.PrintStream;
 import unal.graduacion.estructuras.ArbolAVL;
 import unal.graduacion.estructuras.ArbolBST;
 import unal.graduacion.estructuras.Cola;
+import unal.graduacion.estructuras.ConjuntosDisjuntos;
+import unal.graduacion.estructuras.GrafoDirigido;
 import unal.graduacion.estructuras.ListaEnlazada;
 import unal.graduacion.estructuras.MonticuloMaximos;
 import unal.graduacion.estructuras.Pila;
@@ -22,6 +24,7 @@ import unal.graduacion.planificador.CotaInferior;
 import unal.graduacion.planificador.DisponiblesAVL;
 import unal.graduacion.planificador.DisponiblesLista;
 import unal.graduacion.planificador.DisponiblesMonticulo;
+import unal.graduacion.planificador.GrafoMalla;
 import unal.graduacion.planificador.Plan;
 import unal.graduacion.planificador.Planificador;
 import unal.graduacion.planificador.Semestre;
@@ -68,6 +71,9 @@ public final class PruebasFuncionales {
         p.grupo("Registro con tabla hash", p::registroHash);
         p.grupo("Montículo de máximos", p::monticulo);
         p.grupo("Planificador con montículo", p::planificadorMonticulo);
+        p.grupo("Grafo dirigido", p::grafo);
+        p.grupo("Grafo de la malla", p::grafoMalla);
+        p.grupo("Conjuntos disjuntos", p::conjuntos);
         out.println();
         out.println("Resultado: " + p.aprobadas + " verificaciones correctas, " + p.fallidas + " fallidas.");
         return p.fallidas;
@@ -411,6 +417,60 @@ public final class PruebasFuncionales {
         verificar(lanza(m::extraerMaximo), "extraer de un montículo vacío lanza IllegalStateException");
     }
 
+    private void grafo() {
+        // 0 -> 1 -> 3, 0 -> 2 -> 3, 4 suelto
+        GrafoDirigido g = new GrafoDirigido(5);
+        g.agregarArista(0, 1);
+        g.agregarArista(0, 2);
+        g.agregarArista(1, 3);
+        g.agregarArista(2, 3);
+        verificar(g.cantidadAristas() == 4 && g.gradoEntrada(3) == 2 && g.gradoSalida(0) == 2, "cuenta aristas y grados");
+        int[] orden = g.ordenTopologico();
+        int[] posicion = new int[5];
+        for (int i = 0; i < orden.length; i++) {
+            posicion[orden[i]] = i;
+        }
+        verificar(orden.length == 5 && posicion[0] < posicion[1] && posicion[1] < posicion[3] && posicion[2] < posicion[3],
+                "Kahn da un orden topológico válido");
+        verificar(g.buscarCiclo().length == 0, "la DFS no encuentra ciclos en un grafo acíclico");
+        verificar(g.alcanzables(0, false).length == 3 && g.alcanzables(3, true).length == 3, "BFS hacia adelante y hacia atrás");
+        verificar(g.contarComponentesBFS() == 2, "dos componentes sin dirección");
+        g.agregarArista(3, 0);
+        int[] ciclo = g.buscarCiclo();
+        boolean cicloValido = ciclo.length >= 3;
+        for (int i = 0; i < ciclo.length && cicloValido; i++) {
+            int u = ciclo[i];
+            int v = ciclo[(i + 1) % ciclo.length];
+            boolean hayArista = false;
+            for (int j = 0; j < g.gradoSalida(u); j++) {
+                hayArista |= g.sucesor(u, j) == v;
+            }
+            cicloValido = hayArista;
+        }
+        verificar(g.ordenTopologico() == null && cicloValido, "con 3 -> 0 Kahn falla y la DFS devuelve un ciclo real");
+    }
+
+    private void conjuntos() {
+        ConjuntosDisjuntos c = new ConjuntosDisjuntos(6);
+        verificar(c.cantidadConjuntos() == 6, "empiezan 6 conjuntos de un elemento");
+        c.unir(0, 1);
+        c.unir(2, 3);
+        c.unir(1, 3);
+        verificar(c.conectados(0, 2) && !c.conectados(0, 4) && c.tamanoDe(3) == 4, "une y consulta conjuntos");
+        verificar(!c.unir(0, 3) && c.cantidadConjuntos() == 3, "unir dos del mismo conjunto no cambia nada");
+        GeneradorAleatorio azar = new GeneradorAleatorio(21);
+        int n = 3000;
+        GrafoDirigido g = new GrafoDirigido(n);
+        ConjuntosDisjuntos d = new ConjuntosDisjuntos(n);
+        for (int i = 0; i < 2500; i++) {
+            int a = azar.entero(n);
+            int b = azar.entero(n);
+            g.agregarArista(a, b);
+            d.unir(a, b);
+        }
+        verificar(d.cantidadConjuntos() == g.contarComponentesBFS(), "da las mismas componentes que una BFS (" + d.cantidadConjuntos() + ")");
+    }
+
     private void registroHash() {
         CargadorPlan.Resultado carga = cargar("datos/plan_2A74.txt");
         if (carga == null) {
@@ -450,6 +510,30 @@ public final class PruebasFuncionales {
         int[] h = CalculadoraAlturas.calcular(aleatorio, ValidadorCiclos.validar(aleatorio).ordenTopologico());
         Plan p1 = Planificador.planificar(aleatorio, 4, new DisponiblesMonticulo(h));
         verificarPlan(aleatorio, p1, "plan aleatorio de 3000 con montículo");
+    }
+
+    private void grafoMalla() {
+        CargadorPlan.Resultado carga = cargar("datos/plan_2A74.txt");
+        if (carga != null) {
+            RegistroAsignaturas r = carga.registro();
+            GrafoMalla grafo = GrafoMalla.construir(r);
+            verificar(grafo.grafo().cantidadVertices() == 49 && grafo.grafo().cantidadAristas() == r.cantidadPrerrequisitos(),
+                    "el grafo tiene un vértice por asignatura y una arista por prerrequisito");
+            ListaEnlazada<Asignatura> antesDeEstructuras = grafo.prerrequisitosTotales(r.buscar(2016699));
+            verificar(antesDeEstructuras.contiene(r.buscar(2016375)) && antesDeEstructuras.contiene(r.buscar(2015734)),
+                    "antes de Estructuras de datos van POO y Programación de computadores");
+            verificar(grafo.desbloqueaTotales(r.buscar(1000004)).contiene(r.buscar(2025963)),
+                    "Cálculo diferencial desbloquea Discretas I (a través de Álgebra lineal)");
+            int[] altura = Analisis.ejecutar(r, carga.k()).altura();
+            verificar(grafo.cadenaMasLarga(r.buscar(1000004), altura).tamano() == 7, "la cadena más larga desde Cálculo diferencial tiene 7");
+            verificar(grafo.cicloDFS().estaVacia(), "la DFS no encuentra ciclos en la malla");
+        }
+        CargadorPlan.Resultado ciclo = cargar("datos/ciclo.txt");
+        if (ciclo != null) {
+            ListaEnlazada<Asignatura> porDfs = GrafoMalla.construir(ciclo.registro()).cicloDFS();
+            verificar(porDfs.tamano() == ValidadorCiclos.validar(ciclo.registro()).ciclo().tamano(),
+                    "Kahn y la DFS encuentran un ciclo del mismo largo en ciclo.txt");
+        }
     }
 
     // ------------------------------------------------------------------ utilidades
