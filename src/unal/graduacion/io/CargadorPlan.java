@@ -36,7 +36,7 @@ import unal.graduacion.modelo.RegistroAsignaturas;
  * <p>La carga se hace en <b>dos pasadas</b>: primero se registran todos los
  * IDs y luego se enlazan los prerrequisitos y los códigos de optativas. Así
  * una asignatura puede citar a otra que aparece más abajo en el archivo.
- * Costo: O((n + e) log n), por las búsquedas en el AVL.</p>
+ * Costo: O(n + e) esperado, porque cada búsqueda en la tabla hash cuesta O(1).</p>
  */
 public final class CargadorPlan {
 
@@ -382,7 +382,7 @@ public final class CargadorPlan {
     }
 
     /**
-     * Registra en el AVL el código de cada optativa ("2016377 Cálculo
+     * Registra en la tabla hash el código de cada optativa ("2016377 Cálculo
      * diferencial en una variable (4 cr)") apuntando a su casilla. Una misma
      * optativa puede cumplir dos casillas; su código queda con la primera.
      */

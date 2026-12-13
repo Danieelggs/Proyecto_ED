@@ -19,7 +19,7 @@ import unal.graduacion.planificador.Analisis;
 
 /**
  * Menú de consola, como en el diagrama del sistema: el estudiante da la ruta
- * del plan y k; el cargador registra cada asignatura del archivo en el AVL con
+ * del plan y k; el cargador registra cada asignatura del archivo en la tabla hash con
  * su ID numérico y su lista de prerrequisitos (RF1); luego se consulta una
  * asignatura por su ID (RF2) y se calcula el plan por semestres.
  */

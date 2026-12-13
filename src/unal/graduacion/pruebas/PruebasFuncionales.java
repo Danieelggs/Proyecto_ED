@@ -63,6 +63,7 @@ public final class PruebasFuncionales {
         p.grupo("Planes aleatorios", p::aleatorios);
         p.grupo("Malla real 2A74", p::mallaReal);
         p.grupo("Tabla hash", p::hash);
+        p.grupo("Registro con tabla hash", p::registroHash);
         out.println();
         out.println("Resultado: " + p.aprobadas + " verificaciones correctas, " + p.fallidas + " fallidas.");
         return p.fallidas;
@@ -382,6 +383,24 @@ public final class PruebasFuncionales {
         verificar(tabla.cadenaMasLarga() <= 8, "la cadena más larga es corta (" + tabla.cadenaMasLarga() + " entradas)");
         verificar("v20".equals(tabla.eliminar(claves[20])) && !tabla.contiene(claves[20]) && tabla.tamano() == 4999, "elimina un código");
         verificar(tabla.poner(claves[30], "nuevo") != null && "nuevo".equals(tabla.buscar(claves[30])), "reemplaza el valor de un código");
+    }
+
+    private void registroHash() {
+        CargadorPlan.Resultado carga = cargar("datos/plan_2A74.txt");
+        if (carga == null) {
+            return;
+        }
+        RegistroAsignaturas r = carga.registro();
+        verificar(r.tablaPorCodigo().tamano() == r.cantidad() + r.cantidadAlias(), "la tabla hash guarda asignaturas y códigos de optativas");
+        verificar(r.buscar(2016699).nombre().equals("Estructuras de datos") && r.buscar(1234567) == null, "busca por código en la tabla hash");
+        ListaEnlazada<Asignatura> enOrden = r.asignaturasPorCodigo();
+        boolean ordenadas = enOrden.tamano() == r.cantidad();
+        long anterior = Long.MIN_VALUE;
+        for (ListaEnlazada.Nodo<Asignatura> nodo = enOrden.primero(); nodo != null && ordenadas; nodo = nodo.siguiente()) {
+            ordenadas = nodo.dato().id() > anterior;
+            anterior = nodo.dato().id();
+        }
+        verificar(ordenadas, "el AVL lista las 49 asignaturas ordenadas por código");
     }
 
     // ------------------------------------------------------------------ utilidades

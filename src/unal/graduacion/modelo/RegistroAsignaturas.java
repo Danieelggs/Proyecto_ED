@@ -1,21 +1,28 @@
 package unal.graduacion.modelo;
 
 import unal.graduacion.estructuras.ArbolAVL;
+import unal.graduacion.estructuras.ListaEnlazada;
+import unal.graduacion.estructuras.TablaHash;
 
 /**
  * Registro del plan: todas las asignaturas y sus prerrequisitos (RF1, RF2).
  *
  * <p>Guarda cada asignatura en dos lugares:</p>
  * <ul>
- *   <li>un <b>árbol AVL por ID</b>, para encontrarla por su código en
- *       O(log n) aunque los códigos sean dispersos (2016699, 1000004...);</li>
+ *   <li>una <b>tabla hash por código</b>, para encontrarla en O(1) esperado
+ *       aunque los códigos sean dispersos (2016699, 1000004...). En la
+ *       entrega 2 era un AVL, con O(log n) por búsqueda;</li>
  *   <li>un <b>arreglo por índice interno</b>, para que los algoritmos la
  *       recorran en O(1) por asignatura.</li>
  * </ul>
+ * <p>Cuando la interfaz necesita las asignaturas ordenadas por código, arma
+ * una sola vez un <b>árbol AVL</b> y lo recorre en orden: O(n log n) la
+ * primera vez y O(n) las siguientes.</p>
  */
 public class RegistroAsignaturas {
 
-    private final ArbolAVL<Long, Asignatura> porId = new ArbolAVL<>();
+    private final TablaHash<Long, Asignatura> porId;
+    private ArbolAVL<Long, Asignatura> ordenPorCodigo;
     private Asignatura[] porIndice;
     private int cantidad;
     private int prerrequisitos;
@@ -34,10 +41,11 @@ public class RegistroAsignaturas {
      */
     public RegistroAsignaturas(int capacidadEsperada) {
         porIndice = new Asignatura[Math.max(16, capacidadEsperada)];
+        porId = new TablaHash<>(Math.max(16, capacidadEsperada));
     }
 
     /**
-     * Registra una asignatura nueva. O(log n) por la inserción en el AVL.
+     * Registra una asignatura nueva. O(1) esperado por la inserción en la tabla hash.
      *
      * @param id       código
      * @param nombre   nombre (puede ser {@code null} en planes generados)
@@ -58,12 +66,13 @@ public class RegistroAsignaturas {
         }
         porIndice[cantidad++] = nueva;
         creditosTotales += creditos;
+        ordenPorCodigo = null;
         return nueva;
     }
 
     /**
      * Busca una asignatura por su código (RF2). Si el código es de una
-     * optativa, devuelve la casilla que esa optativa cumple. O(log n).
+     * optativa, devuelve la casilla que esa optativa cumple. O(1) esperado.
      *
      * @param id código buscado
      * @return la asignatura, o {@code null} si no existe
@@ -120,7 +129,7 @@ public class RegistroAsignaturas {
 
     /**
      * Registra el código de una optativa para que buscarlo devuelva la casilla
-     * que cumple (RF2). Va en el mismo AVL que los IDs. O(log n).
+     * que cumple (RF2). Va en la misma tabla hash que los IDs. O(1) esperado.
      *
      * @param codigo  código de la optativa
      * @param casilla asignatura de la malla que la optativa cumple
@@ -164,8 +173,36 @@ public class RegistroAsignaturas {
         return creditosTotales;
     }
 
-    /** @return el AVL por ID (para consultar su altura y rotaciones en el análisis). O(1). */
-    public ArbolAVL<Long, Asignatura> indicePorId() {
+    /** @return la tabla hash por código (para consultar su ocupación en el análisis). O(1). */
+    public TablaHash<Long, Asignatura> tablaPorCodigo() {
         return porId;
+    }
+
+    /**
+     * AVL de las asignaturas por código, armado la primera vez que se pide
+     * (sin los códigos de optativas). O(n log n) la primera vez, O(1) después.
+     *
+     * @return el AVL ordenado por código
+     */
+    public ArbolAVL<Long, Asignatura> indicePorId() {
+        if (ordenPorCodigo == null) {
+            ArbolAVL<Long, Asignatura> arbol = new ArbolAVL<>();
+            for (int i = 0; i < cantidad; i++) {
+                arbol.insertar(porIndice[i].id(), porIndice[i]);
+            }
+            ordenPorCodigo = arbol;
+        }
+        return ordenPorCodigo;
+    }
+
+    /**
+     * Asignaturas ordenadas por código, con un recorrido en orden del AVL. O(n) después de armarlo.
+     *
+     * @return lista nueva en orden ascendente de código
+     */
+    public ListaEnlazada<Asignatura> asignaturasPorCodigo() {
+        ListaEnlazada<Asignatura> lista = new ListaEnlazada<>();
+        indicePorId().valoresEnOrden(lista);
+        return lista;
     }
 }
