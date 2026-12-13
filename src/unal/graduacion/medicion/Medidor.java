@@ -11,12 +11,17 @@ import java.nio.charset.StandardCharsets;
 import unal.graduacion.estructuras.ArbolAVL;
 import unal.graduacion.estructuras.ArbolBST;
 import unal.graduacion.estructuras.Cola;
+import unal.graduacion.estructuras.GrafoDirigido;
 import unal.graduacion.estructuras.ListaEnlazada;
 import unal.graduacion.estructuras.Pila;
+import unal.graduacion.estructuras.TablaHash;
 import unal.graduacion.modelo.RegistroAsignaturas;
 import unal.graduacion.planificador.CalculadoraAlturas;
+import unal.graduacion.planificador.ComponentesMalla;
 import unal.graduacion.planificador.CotaInferior;
+import unal.graduacion.planificador.DisponiblesAVL;
 import unal.graduacion.planificador.DisponiblesLista;
+import unal.graduacion.planificador.GrafoMalla;
 import unal.graduacion.planificador.Plan;
 import unal.graduacion.planificador.Planificador;
 import unal.graduacion.planificador.ValidadorCiclos;
@@ -103,9 +108,10 @@ public final class Medidor {
 
     /** Orden en que se muestran los experimentos en el resumen. */
     private static final String[] EXPERIMENTOS = {
-        "registro_avl", "validacion_kahn", "alturas_pila", "planificacion_avl", "cota_inferior", "proceso_total",
-        "avl_insertar", "avl_buscar", "lista_agregar_final", "cola_encolar_desencolar", "pila_apilar_desapilar",
-        "planificacion_lista", "bst_insertar_ordenados", "avl_insertar_ordenados"
+        "registro_hash", "validacion_kahn", "alturas_pila", "planificacion_monticulo", "cota_inferior", "proceso_total",
+        "planificacion_avl", "componentes_conjuntos", "componentes_bfs",
+        "avl_insertar", "avl_buscar", "hash_insertar", "hash_buscar", "lista_agregar_final", "cola_encolar_desencolar",
+        "pila_apilar_desapilar", "planificacion_lista", "bst_insertar_ordenados", "avl_insertar_ordenados"
     };
 
     private static final Object MARCA = new Object();
@@ -189,15 +195,43 @@ public final class Medidor {
         }
         int semestres = plan.cantidadSemestres();
         int garantizado = semestres == cota.reforzada() ? 1 : 0;
-        filas.agregarAlFinal(new Fila("registro_avl", "AVL por ID", n, e, c.k, r, t1 - t0, NO_APLICA, NO_APLICA, NO_APLICA,
-                registro.indicePorId().altura()));
+        filas.agregarAlFinal(new Fila("registro_hash", "Tabla hash por código", n, e, c.k, r, t1 - t0, NO_APLICA, NO_APLICA, NO_APLICA,
+                registro.tablaPorCodigo().cadenaMasLarga()));
         filas.agregarAlFinal(new Fila("validacion_kahn", "Cola circular", n, e, c.k, r, t3 - t2, NO_APLICA, NO_APLICA, NO_APLICA, NO_APLICA));
         filas.agregarAlFinal(new Fila("alturas_pila", "Pila", n, e, c.k, r, t5 - t4, NO_APLICA, NO_APLICA, NO_APLICA, NO_APLICA));
-        filas.agregarAlFinal(new Fila("planificacion_avl", "AVL de prioridad", n, e, c.k, r, t7 - t6, semestres,
+        filas.agregarAlFinal(new Fila("planificacion_monticulo", "Montículo de máximos", n, e, c.k, r, t7 - t6, semestres,
                 cota.reforzada(), garantizado, NO_APLICA));
         filas.agregarAlFinal(new Fila("cota_inferior", "Arreglos", n, e, c.k, r, t9 - t8, NO_APLICA, cota.reforzada(), NO_APLICA, NO_APLICA));
         filas.agregarAlFinal(new Fila("proceso_total", "Todas", n, e, c.k, r, (t1 - t0) + (t3 - t2) + (t5 - t4) + (t7 - t6) + (t9 - t8),
                 semestres, cota.reforzada(), garantizado, NO_APLICA));
+
+        // El mismo planificador con el AVL de prioridad de la entrega 2
+        pausa(grande);
+        long ta = System.nanoTime();
+        Plan conAvl = Planificador.planificar(registro, c.k, new DisponiblesAVL(altura));
+        long tb = System.nanoTime();
+        if (conAvl.cantidadSemestres() != semestres) {
+            throw new IllegalStateException("El AVL y el montículo dieron planes distintos con n = " + n);
+        }
+        filas.agregarAlFinal(new Fila("planificacion_avl", "AVL de prioridad", n, e, c.k, r, tb - ta, semestres,
+                cota.reforzada(), garantizado, NO_APLICA));
+
+        // Bloques de la malla: conjuntos disjuntos frente a BFS sobre el grafo
+        pausa(grande);
+        ta = System.nanoTime();
+        ComponentesMalla bloques = ComponentesMalla.calcular(registro);
+        tb = System.nanoTime();
+        GrafoDirigido grafo = GrafoMalla.construir(registro).grafo();
+        pausa(grande);
+        long tc = System.nanoTime();
+        int componentesBfs = grafo.contarComponentesBFS();
+        long td = System.nanoTime();
+        if (componentesBfs != bloques.cantidad()) {
+            throw new IllegalStateException("Conjuntos disjuntos y BFS dieron componentes distintas con n = " + n);
+        }
+        filas.agregarAlFinal(new Fila("componentes_conjuntos", "Conjuntos disjuntos", n, e, c.k, r, tb - ta, NO_APLICA, NO_APLICA, NO_APLICA, NO_APLICA));
+        filas.agregarAlFinal(new Fila("componentes_bfs", "Grafo (BFS)", n, e, c.k, r, td - tc, NO_APLICA, NO_APLICA, NO_APLICA, NO_APLICA));
+        grafo = null;
 
         // Línea base O(n²): disponibles en una lista sin orden
         if (n <= c.limiteCuadratico) {
@@ -206,7 +240,7 @@ public final class Medidor {
             Plan conLista = Planificador.planificar(registro, c.k, new DisponiblesLista(altura));
             long b = System.nanoTime();
             if (conLista.cantidadSemestres() != semestres) {
-                throw new IllegalStateException("La lista y el AVL dieron planes distintos con n = " + n);
+                throw new IllegalStateException("La lista y el montículo dieron planes distintos con n = " + n);
             }
             filas.agregarAlFinal(new Fila("planificacion_lista", "Lista sin orden", n, e, c.k, r, b - a,
                     conLista.cantidadSemestres(), cota.reforzada(), garantizado, NO_APLICA));
@@ -234,6 +268,25 @@ public final class Medidor {
         filas.agregarAlFinal(new Fila("avl_insertar", "AVL", n, e, c.k, r, b - a, NO_APLICA, NO_APLICA, NO_APLICA, avl.altura()));
         filas.agregarAlFinal(new Fila("avl_buscar", "AVL", n, e, c.k, r, d - b, NO_APLICA, NO_APLICA, NO_APLICA, avl.altura()));
         avl = null;
+
+        pausa(grande);
+        a = System.nanoTime();
+        TablaHash<Long, Object> tabla = new TablaHash<>();
+        for (long id : ids) {
+            tabla.insertar(id, MARCA);
+        }
+        b = System.nanoTime();
+        encontrados = 0;
+        for (long id : ids) {
+            if (tabla.buscar(id) != null) {
+                encontrados++;
+            }
+        }
+        d = System.nanoTime();
+        sumidero += encontrados;
+        filas.agregarAlFinal(new Fila("hash_insertar", "Tabla hash", n, e, c.k, r, b - a, NO_APLICA, NO_APLICA, NO_APLICA, tabla.cadenaMasLarga()));
+        filas.agregarAlFinal(new Fila("hash_buscar", "Tabla hash", n, e, c.k, r, d - b, NO_APLICA, NO_APLICA, NO_APLICA, tabla.cadenaMasLarga()));
+        tabla = null;
 
         pausa(grande);
         a = System.nanoTime();
@@ -342,7 +395,7 @@ public final class Medidor {
             for (String experimento : EXPERIMENTOS) {
                 cabecera.append(',').append(experimento);
             }
-            cabecera.append(",e,altura_avl_id,altura_bst_ordenados,altura_avl_ordenados");
+            cabecera.append(",e,cadena_max_hash,altura_bst_ordenados,altura_avl_ordenados");
             salida.write(cabecera.toString());
             salida.newLine();
             for (int n : c.tamanos) {
@@ -362,7 +415,7 @@ public final class Medidor {
                     }
                 }
                 linea.append(',').append(medianaDeAristas(filas, n, c.repeticiones));
-                linea.append(',').append(celda(alturaMaxima(filas, n, "registro_avl")));
+                linea.append(',').append(celda(alturaMaxima(filas, n, "registro_hash")));
                 linea.append(',').append(celda(alturaMaxima(filas, n, "bst_insertar_ordenados")));
                 linea.append(',').append(celda(alturaMaxima(filas, n, "avl_insertar_ordenados")));
                 salida.write(linea.toString());
@@ -376,7 +429,7 @@ public final class Medidor {
         int cuantos = 0;
         for (ListaEnlazada.Nodo<Fila> nodo = filas.primero(); nodo != null; nodo = nodo.siguiente()) {
             Fila f = nodo.dato();
-            if (f.n == n && f.experimento.equals("registro_avl")) {
+            if (f.n == n && f.experimento.equals("registro_hash")) {
                 aristas[cuantos++] = f.aristas;
             }
         }
