@@ -2,9 +2,10 @@
 #   -Modo reporte   compila, corre pruebas y mediciones y deja resultados\para_el_reporte.zip (por defecto)
 #   -Modo compilar  solo compila
 #   -Modo pruebas   compila y corre las pruebas
-#   -Modo menu      compila y abre el menú interactivo
+#   -Modo menu      compila y abre el menú de consola
+#   -Modo interfaz  compila y abre la interfaz gráfica
 # Si javac no está en el PATH, busca un JDK 17 o superior en las carpetas de instalación habituales.
-param([ValidateSet('reporte', 'compilar', 'pruebas', 'menu')][string]$Modo = 'reporte')
+param([ValidateSet('reporte', 'compilar', 'pruebas', 'menu', 'interfaz')][string]$Modo = 'reporte')
 
 $ErrorActionPreference = 'Continue'
 Set-Location (Split-Path -Parent $PSScriptRoot)
@@ -96,7 +97,11 @@ if ($Modo -eq 'pruebas') {
     exit $LASTEXITCODE
 }
 if ($Modo -eq 'menu') {
-    & java @jvm
+    & java @jvm --consola
+    exit $LASTEXITCODE
+}
+if ($Modo -eq 'interfaz') {
+    & java @jvm --interfaz
     exit $LASTEXITCODE
 }
 
